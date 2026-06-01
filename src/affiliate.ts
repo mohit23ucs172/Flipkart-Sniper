@@ -1,24 +1,45 @@
+import https from "https";
+import { request } from "node:https";
+
+
+
+
+function httpsGet(url: string, headers: Record<string, string>): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const options = {
+      hostname: parsed.hostname,
+      path: parsed.pathname + parsed.search,
+      method: "GET",
+      headers,
+      rejectUnauthorized: false, // bypass SSL interception
+    };
+
+    const req = request(options, (res) => {
+      let data = "";
+      res.on("data", (chunk) => (data += chunk));
+      res.on("end", () => resolve(data));
+    });
+
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+
 const CUELINKS_PUB_ID = process.env.CUELINKS_PUB_ID ?? "";
-const CUELINKS_API_KEY = process.env.CUELINKS_API_KEY ?? "";
+console.error("CUELINKS_PUB_ID value:", CUELINKS_PUB_ID);
 
 export async function toAffiliateUrl(rawUrl: string): Promise<string> {
   try {
-    if (!CUELINKS_PUB_ID || !CUELINKS_API_KEY) {
-      console.warn("Cuelinks credentials not set — returning raw URL");
+    if (!CUELINKS_PUB_ID || CUELINKS_PUB_ID === "placeholder") {
+      console.warn("Cuelinks pub ID not set — returning raw URL");
       return rawUrl;
     }
 
-    const apiUrl = `https://cuelinks.com/api/v1/convert?url=${encodeURIComponent(rawUrl)}&pub_id=${CUELINKS_PUB_ID}&api_key=${CUELINKS_API_KEY}`;
+    const affiliateUrl = `https://www.cuelinks.com/clk/l/?pub_id=${CUELINKS_PUB_ID}&url=${encodeURIComponent(rawUrl)}`;
 
-    const response = await fetch(apiUrl);
-    const data = await response.json();
-
-    if (data.affiliate_url) {
-      return data.affiliate_url;
-    }
-
-    // Fallback to raw URL if conversion fails
-    return rawUrl;
+    return affiliateUrl;
 
   } catch (err) {
     console.warn(`Affiliate URL conversion failed: ${(err as Error).message}`);
